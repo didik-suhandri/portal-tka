@@ -3,12 +3,13 @@
 window.HALAMAN = window.HALAMAN || {};
 
 const MENU = {
-  siswa: [['Belajar', [['beranda', 'Beranda', 'home'], ['peta', 'Peta Petualangan', 'map'], ['simulasi', 'Simulasi TKA', 'timer'], ['nilai', 'Nilai Saya', 'chart']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
-  guru: [['Mengajar', [['beranda', 'Beranda', 'home'], ['soal', 'Bank Soal', 'book'], ['paket', 'Paket Latihan', 'layers'], ['nilai-kelas', 'Nilai', 'bar']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
+  siswa: [['Belajar', [['beranda', 'Beranda', 'home'], ['materi', 'Pelajari Materi', 'book'], ['peta', 'Peta Petualangan', 'map'], ['simulasi', 'Simulasi TKA', 'timer'], ['nilai', 'Nilai Saya', 'chart'], ['tugas', 'Tugas', 'clipboard'], ['materi-khusus', 'Materi Khusus', 'video']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
+  guru: [['Mengajar', [['beranda', 'Beranda', 'home'], ['soal', 'Bank Soal', 'book'], ['paket', 'Paket Latihan', 'layers'], ['nilai-kelas', 'Nilai', 'bar'], ['kelola-materi', 'Kelola Materi', 'file'], ['materi-khusus', 'Materi Khusus', 'video'], ['tautan', 'Latihan Tautan', 'send']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
   wali: [['Kelas', [['beranda', 'Beranda', 'home'], ['siswa', 'Siswa Kelas', 'users'], ['nilai-kelas', 'Nilai', 'bar']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
-  ortu: [['Anak', [['beranda', 'Beranda', 'home'], ['nilai', 'Nilai Anak', 'chart']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
-  admin: [['Kelola', [['beranda', 'Beranda', 'home'], ['persetujuan', 'Persetujuan Akun', 'user-check'], ['akun', 'Akun', 'users'], ['siswa', 'Data Siswa', 'grad']]], ['Belajar', [['soal', 'Bank Soal', 'book'], ['paket', 'Paket Latihan', 'layers'], ['nilai-kelas', 'Nilai', 'bar']]], ['Sekolah', [['kalender', 'Jadwal TKA dan Agenda', 'calendar'], ['pengaturan', 'Pengaturan', 'settings']]]]
+  ortu: [['Anak', [['beranda', 'Beranda', 'home'], ['nilai', 'Nilai Anak', 'chart'], ['tugas', 'Tugas Anak', 'clipboard'], ['materi', 'Materi Anak', 'book'], ['materi-khusus', 'Materi Khusus', 'video']]], ['Sekolah', [['kalender', 'Kalender', 'calendar']]]],
+  admin: [['Kelola', [['beranda', 'Beranda', 'home'], ['persetujuan', 'Persetujuan Akun', 'user-check'], ['akun', 'Akun', 'users'], ['siswa', 'Data Siswa', 'grad']]], ['Belajar', [['soal', 'Bank Soal', 'book'], ['paket', 'Paket Latihan', 'layers'], ['nilai-kelas', 'Nilai', 'bar'], ['kelola-materi', 'Edit Materi', 'file'], ['materi-khusus', 'Materi Khusus', 'video'], ['tautan', 'Latihan Tautan', 'send']]], ['Sekolah', [['kalender', 'Jadwal TKA dan Agenda', 'calendar'], ['pengaturan', 'Pengaturan', 'settings']]]]
 };
+const INDUK = { 'materi-baca': 'materi', 'edit-materi': 'kelola-materi' }; // halaman tanpa menu sendiri
 const BERANDA_AKSI = { siswa: 'berandaSiswa', guru: 'berandaGuru', wali: 'berandaWali', ortu: 'berandaOrtu', admin: 'berandaAdmin' };
 
 const Router = {
@@ -76,7 +77,7 @@ const App = {
     const me = Sesi.me, akar = kosongkan($('#akar'));
     const menu = MENU[me.peran] || [];
     const tautan = (it, kelas) => {
-      const a = h('a', { href: '#/' + it[0], 'data-nama': it[0], onpointerenter: () => App.siapkan(it[0]), ontouchstart: () => App.siapkan(it[0]), onclick: () => { if (Router.urai(location.hash).nama === it[0]) Router.segarkan(); } }, ikon(it[2]), h('span', kelas === 'bawah' ? it[1].split(' ')[0] : it[1]));
+      const a = h('a', { href: '#/' + it[0], 'data-nama': it[0], onpointerenter: () => App.siapkan(it[0]), ontouchstart: () => App.siapkan(it[0]), onclick: () => { if (Router.urai(location.hash).nama === it[0]) Router.segarkan(); } }, ikon(it[2]), h('span', kelas === 'bawah' ? (it[0] === 'materi-khusus' ? 'Video' : it[1].split(' ')[0]) : it[1]));
       if (it[0] === 'persetujuan') a.appendChild(h('span.hitung', { 'data-badge': 'pendaftar', hidden: true }));
       return a;
     };
@@ -103,7 +104,7 @@ const App = {
   },
   tutupLaci() { if (this.shell) this.shell.classList.remove('laci-buka'); },
   judul(t) { if (this.shell) this.shell._judul.textContent = t || ''; document.title = (t ? t + ' · ' : '') + 'Portal Belajar TKA SMPN 1 Purworejo'; },
-  tandaiMenu(nama) { if (!this.shell) return; $$('a[data-nama]', this.shell).forEach(a => { const ya = a.dataset.nama === nama; a.classList.toggle('aktif', ya); if (ya) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); },
+  tandaiMenu(nama) { if (!this.shell) return; $$('a[data-nama]', this.shell).forEach(a => { const ya = a.dataset.nama === (INDUK[nama] || nama); a.classList.toggle('aktif', ya); if (ya) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); },
   terapkanBadge() {
     if (!this.shell) return;
     const n = (Sesi.badge || {}).pendaftar || 0;

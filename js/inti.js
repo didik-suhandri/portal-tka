@@ -47,8 +47,8 @@ const tunggu = ms => new Promise(r => setTimeout(r, ms));
 /* ================================================================ format */
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const ELEMEN = { B: 'Bilangan', A: 'Aljabar', G: 'Geometri dan Pengukuran', D: 'Data dan Peluang', X: 'Campuran' };
-const IKON_ELEMEN = { B: 'hash', A: 'sigma', G: 'triangle', D: 'pie', X: 'layers' };
+const ELEMEN = { U: 'Umum', B: 'Bilangan', A: 'Aljabar', G: 'Geometri dan Pengukuran', D: 'Data dan Peluang', X: 'Campuran' };
+const IKON_ELEMEN = { U: 'info', B: 'hash', A: 'sigma', G: 'triangle', D: 'pie', X: 'layers' };
 const PERAN = { siswa: 'Siswa', guru: 'Guru Mapel', wali: 'Wali Kelas', ortu: 'Orang Tua', admin: 'Admin' };
 function tglObj(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function fmtTgl(s, opsi) {
@@ -65,6 +65,7 @@ function inisial(nama) { return String(nama || '?').trim().split(/\s+/).slice(0,
 function bintangEl(n, maks) { const w = h('span.bintang', { 'aria-label': n + ' bintang' }); for (let i = 1; i <= (maks || 3); i++) w.appendChild(ikon('star', i <= n ? '' : 'b-kosong')); return w; }
 
 /* ================================================================ rumus sederhana: {a/b}, x^{2}, x^2, a_{n}, √(x) */
+const bacaPecahan = s => s.replace(/√\(/g, 'akar (').replace(/[{}_]/g, ' ').replace(/\^/g, ' pangkat ').trim();
 function rumus(teks) {
   const s = String(teks === null || teks === undefined ? '' : teks), frag = document.createDocumentFragment();
   let i = 0, buf = '';
@@ -74,7 +75,7 @@ function rumus(teks) {
     const c = s[i];
     if (c === '{') {
       const isi = ambilKurung('{', '}'), p = isi.split('/');
-      if (p.length === 2 && p[0] && p[1]) { flush(frag); frag.appendChild(h('span.pecahan', h('span', rumus(p[0])), h('span', rumus(p[1])))); }
+      if (p.length === 2 && p[0] && p[1]) { flush(frag); frag.appendChild(h('span.pecahan', { role: 'img', 'aria-label': bacaPecahan(p[0]) + ' per ' + bacaPecahan(p[1]) }, h('span', rumus(p[0].trim())), h('span', rumus(p[1].trim())))); }
       else buf += '{' + isi + '}';
     } else if ((c === '^' || c === '_') && i + 1 < s.length) {
       flush(frag);
@@ -90,6 +91,104 @@ function rumus(teks) {
   flush(frag);
   return frag;
 }
+
+/** Teks dengan **tebal** dan rumus. */
+function teksTebal(s) {
+  const frag = document.createDocumentFragment();
+  String(s === null || s === undefined ? '' : s).split(/\*\*/).forEach((bag, i) => { if (!bag) return; if (i % 2) frag.appendChild(h('b', rumus(bag))); else frag.appendChild(rumus(bag)); });
+  return frag;
+}
+
+/* ================================================================ uraian: satu tanda "=" per baris, tanda berikutnya di bawahnya dan sejajar */
+/** Potong teks di kedalaman kurung 0 dan di luar **tebal**. uji(i) → panjang pemisah atau 0. Hasil: [{t, p}] (p = pemisah sesudahnya). */
+function potongDatar(s, uji) {
+  const out = []; let d = 0, tebal = false, awal = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '*' && s[i + 1] === '*') { tebal = !tebal; i++; continue; }
+    if ('({['.indexOf(c) >= 0) d++; else if (')}]'.indexOf(c) >= 0) d = Math.max(0, d - 1);
+    if (d || tebal) continue;
+    const n = uji(s, i);
+    if (n) { out.push({ t: s.slice(awal, i), p: s.slice(i, i + n) }); awal = i + n; i += n - 1; }
+  }
+  out.push({ t: s.slice(awal), p: '' });
+  return out;
+}
+const RE_SAMA = /^[=≈]/;
+const rapat = s => s.replace(/([=≈]) /g, '$1\u00a0'); // tanda sama dengan tidak tertinggal di ujung baris
+const ujiSama = (s, i) => /[=≈]/.test(s[i]) ? 1 : 0;
+const hitungSama = s => potongDatar(s, ujiSama).length - 1;
+const ujiKalimat = (s, i) => {
+  const c = s[i], n = s[i + 1];
+  if ((c === '.' || c === ',' || c === ';') && n === ' ') return 2;
+  if (c === ' ') { const m = s.slice(i, i + 12).match(/^ (?=(dan|jadi|maka|sehingga|lalu) )/i); if (m) return 1; }
+  return 0;
+};
+/** "Samakan penyebutnya: a + b" → ['Samakan penyebutnya:', 'a + b']. Titik dua pembagian ditulis dengan spasi di depannya, jadi tidak ikut terpotong. */
+function pisahPengantar(s) {
+  const b = potongDatar(s, (x, i) => x[i] === ':' && x[i + 1] === ' ' && i > 0 && x[i - 1] !== ' ' ? 2 : 0);
+  if (b.length < 2) return ['', s];
+  const akhir = b.pop().t;
+  return [b.map(x => x.t + x.p).join('').trim(), akhir.trim()];
+}
+/** Deret perhitungan. baris: [{kiri, op, kanan, alasan}]; kiri hanya terisi di baris pertama. */
+function deretEl(baris, kelas) {
+  const isi = [], kiri = baris[0].kiri || '', panjang = kiri.replace(/[{}^_*]/g, '').length > 22;
+  const alasan = baris.some(b => b.alasan);
+  if (panjang) isi.push(h('div.u-kiri.penuh', teksTebal(kiri)));
+  baris.forEach((b, i) => {
+    if (!b.op) { if (!panjang) isi.push(h('div.u-kiri.penuh', teksTebal(kiri))); if (b.alasan) isi.push(h('div.u-alasan.penuh', teksTebal(b.alasan))); return; }
+    isi.push(h('div.u-kiri', i === 0 && !panjang ? teksTebal(kiri) : ''), h('div.u-op', b.op), h('div.u-kanan', teksTebal(b.kanan), b.alasan ? h('span.u-alasan', teksTebal(b.alasan)) : null));
+  });
+  return h('div.u-deret' + (kelas ? '.' + kelas : '') + (alasan ? '.ber-alasan' : '') + (panjang ? '.panjang' : ''), isi);
+}
+/** Satu pernyataan ber-"=" → baris deret. */
+function barisDeret(s) {
+  const b = potongDatar(s, ujiSama), out = [];
+  for (let i = 1; i < b.length; i++) out.push({ kiri: i === 1 ? b[0].t.trim() : '', op: b[i - 1].p, kanan: b[i].t.trim() });
+  return out;
+}
+/**
+ * Penjelasan bertahap. Paling banyak satu "=" per baris: rangkaian a = b = c dipecah ke bawah dan disejajarkan.
+ * Baris yang diawali "=" melanjutkan baris sebelumnya. Teks biasa (≤ 1 "=") kembali sebagai fragmen sebaris.
+ */
+function uraian(teks, opsi) {
+  opsi = opsi || {};
+  const asal = String(teks === null || teks === undefined ? '' : teks).replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (asal.length <= 1 && hitungSama(asal[0] || '') <= 1 && !opsi.blok) return teksTebal(rapat(asal[0] || ''));
+  const akar = h('div.uraian');
+  const teksBaris = t => { if (t) akar.appendChild(h('div.u-teks', teksTebal(rapat(t)))); };
+  for (let i = 0; i < asal.length; i++) {
+    const s = asal[i], lanjut = [];
+    while (i + 1 < asal.length && RE_SAMA.test(asal[i + 1])) lanjut.push(asal[++i]);
+    const jml = hitungSama(s);
+    if (RE_SAMA.test(s)) { akar.appendChild(deretEl(barisDeret(s).concat(...lanjut.map(barisDeret)))); continue; }
+    if (jml <= 1 && !lanjut.length) { teksBaris(s); continue; }
+    // pecah menjadi pernyataan; potongan tanpa "=" menempel ke pernyataan sebelumnya kecuali memulai kalimat baru
+    const p = []; let sela = '';
+    (jml > 1 ? potongDatar(s, ujiKalimat) : [{ t: s, p: '' }]).forEach(x => {
+      const ada = hitungSama(x.t) > 0, akhir = p[p.length - 1], titik = sela[0] === '.';
+      if (akhir && !ada && (!titik || !akhir.ada)) akhir.t += sela + x.t;
+      else { if (akhir && titik) akhir.t += '.'; else if (akhir && !akhir.ada && sela.trim()) akhir.t += sela.trim(); p.push({ t: x.t, ada }); }
+      sela = x.p;
+    });
+    p.forEach((x, k) => {
+      const akhir = k === p.length - 1, terus = akhir ? lanjut : [];
+      const n = hitungSama(x.t);
+      if (n <= 1 && !terus.length) { teksBaris(x.t.trim()); return; }
+      // pengantar hanya dicari di depan "=" pertama
+      const kepala = potongDatar(x.t, ujiSama), [antar, kiri] = pisahPengantar(kepala[0].t.trim());
+      teksBaris(antar);
+      const utama = n ? barisDeret(kiri + x.t.slice(kepala[0].t.length)) : [{ kiri, op: '', kanan: '' }];
+      const semua = utama.concat(...terus.map(barisDeret));
+      if (!n && semua.length > 1) { semua.shift(); semua[0].kiri = kiri; }
+      akar.appendChild(deretEl(semua));
+    });
+  }
+  return akar;
+}
+/** Paragraf: <p> bila sebaris, <div> bila memuat deret. */
+function paragraf(teks, kelas) { const u = uraian(teks); return h((u.nodeType === 11 ? 'p' : 'div') + (kelas ? '.' + kelas : ''), u); }
 
 /* ================================================================ penyimpanan */
 const Simpan = {
@@ -152,7 +251,8 @@ const Api = {
     try {
       for (let n = 0; ; n++) {
         let res;
-        try { res = await this.kirim({ aksi, token: Sesi.token, data: data || {} }, opsi.waktuHabis); }
+        const tk = Sesi.token;
+        try { res = await this.kirim({ aksi, token: tk, data: data || {} }, opsi.waktuHabis); }
         catch (e) {
           if (e.kode === 'KONFIG' || n >= maks) return { ok: false, kode: e.kode || 'JARINGAN', pesan: e.message };
           if (n === 1 && !opsi.diam) UI.toast(navigator.onLine ? 'Koneksi lambat. Mencoba ulang...' : 'Menunggu koneksi internet...', 'peringatan');
@@ -160,6 +260,8 @@ const Api = {
           continue;
         }
         if (res.tokenBaru) Sesi.setToken(res.tokenBaru);
+        // token diganti (mis. ganti sandi) saat permintaan ini berjalan: ulang dengan token baru, jangan keluarkan pengguna
+        if (tk !== Sesi.token && !res.tokenBaru && n < maks && [res].concat(Array.isArray(res.data) ? res.data : []).some(r => r && r.kode === 'SESI_HABIS')) continue;
         if (res.kode === 'SERVER_SIBUK' && n < maks) { await tunggu(Math.min(15000, 1000 * Math.pow(2, n)) * (0.75 + Math.random() / 2)); continue; }
         this.periksa(res, aksi);
         return res;
@@ -258,7 +360,7 @@ const UI = {
     opsi = opsi || {};
     return new Promise(selesai => {
       const tutup = (v) => { latar.remove(); document.removeEventListener('keydown', esc); selesai(v); };
-      const esc = (e) => { if (e.key === 'Escape' && !opsi.wajib) tutup(null); };
+      const esc = (e) => { if (!latar.isConnected) { document.removeEventListener('keydown', esc); return; } if (e.key === 'Escape' && !opsi.wajib && $$('.modal-latar').pop() === latar) tutup(null); };
       const kaki = h('div.m-kaki');
       (tombol || [{ teks: 'Tutup', kelas: 'hantu', nilai: null }]).forEach(b => {
         const el = h('button.btn' + (b.kelas ? '.' + b.kelas.split(' ').join('.') : ''), { type: 'button' }, b.ikon ? ikon(b.ikon) : null, b.teks);

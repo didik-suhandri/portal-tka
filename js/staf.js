@@ -335,9 +335,9 @@ HALAMAN['nilai-kelas'] = {
     const paket = d.paket.filter(x => x.dikerjakan || x.jenis === 'simulasi' || true);
     el.appendChild(h('div.kartu', { style: { marginBottom: '20px' } }, h('div.kepala', h('h2', 'Paket untuk kelas ' + d.dipilih), UI.lencana(d.siswa.length + ' siswa')),
       paket.length ? h('div.tabel-wadah', h('table.tabel', h('thead', h('tr', h('th', 'Paket'), h('th', 'Jenis'), h('th', 'Tenggat'), h('th.kanan', 'Dikerjakan'), h('th.kanan', 'Rata-rata'), h('th', ''))),
-        h('tbody', paket.map(x => h('tr', h('td', x.judul), h('td', UI.lencana(x.jenis === 'simulasi' ? 'Simulasi' : 'Latihan', x.jenis === 'simulasi' ? 'ungu' : 'info')), h('td', x.tenggat ? fmtTgl(x.tenggat, { pendek: true }) : '–'),
+        h('tbody', paket.map(x => h('tr', h('td', x.judul), h('td', UI.lencana(x.jenis === 'simulasi' ? 'Simulasi' : x.jenis === 'tautan' ? 'Tautan' : 'Latihan', x.jenis === 'simulasi' ? 'ungu' : x.jenis === 'tautan' ? 'Menunggu' : 'info')), h('td', x.tenggat ? fmtTgl(x.tenggat, { pendek: true }) : '–'),
           h('td.kanan', x.dikerjakan + ' / ' + d.siswa.length), h('td.kanan.nilai-sel', fmtAngka(x.rata)),
-          h('td.kanan', h('a.btn.hantu.kecil', { href: '#/nilai-kelas?kelas=' + d.dipilih + '&analisis=' + x.id }, 'Analisis soal')))))))
+          h('td.kanan', x.jenis === 'tautan' ? h('a.btn.hantu.kecil', { href: '#/tautan-nilai?id=' + x.id + '&kelas=' + d.dipilih }, 'Lihat nilai') : h('a.btn.hantu.kecil', { href: '#/nilai-kelas?kelas=' + d.dipilih + '&analisis=' + x.id }, 'Analisis soal')))))))
         : UI.kosong('Belum ada paket terbit', 'Paket yang diterbitkan untuk kelas ini akan muncul di sini.')));
     if (d.analisis) {
       const pk = d.paket.find(x => x.id === p.analisis) || {};
@@ -356,7 +356,7 @@ HALAMAN['nilai-kelas'] = {
       kosongkan(badan);
       const q = cari.value.toLowerCase();
       d.siswa.filter(s => !q || String(s.nama).toLowerCase().indexOf(q) >= 0).forEach(s => badan.appendChild(h('tr', h('td', h('a', { href: '#/nilai-siswa?nis=' + s.nis }, s.nama), h('div.redup.kecil-t', s.nis)), h('td.kanan.nilai-sel' + (s.rata !== null && s.rata < 60 ? '.rendah' : ''), fmtAngka(s.rata)),
-        dikerjakan.map(x => { const n = s.nilai[x.id]; return h('td.kanan', n ? h('span', h('a.nilai-sel' + (n.n < 60 ? '.rendah' : ''), { href: '#/pembahasan?id=' + n.id, title: 'Lihat jawaban' }, fmtAngka(n.n)), x.jenis === 'simulasi' && d.bolehBukaUlang ? h('button.btn.ikon-saja.kecil', { type: 'button', title: 'Buka ulang simulasi', 'aria-label': 'Buka ulang simulasi untuk ' + s.nama, style: { marginLeft: '4px', width: '30px', minHeight: '30px' }, onclick: () => bukaUlang(s, x, d) }, ikon('refresh', 'kecil')) : null) : h('span.redup', '–')); }),
+        dikerjakan.map(x => { const n = s.nilai[x.id]; return h('td.kanan', n ? h('span', n.id ? h('a.nilai-sel' + (n.n < 60 ? '.rendah' : ''), { href: '#/pembahasan?id=' + n.id, title: 'Lihat jawaban' }, fmtAngka(n.n)) : h('span.nilai-sel' + (n.n < 60 ? '.rendah' : ''), { title: 'Dinilai guru (latihan tautan)' }, fmtAngka(n.n)), x.jenis === 'simulasi' && d.bolehBukaUlang ? h('button.btn.ikon-saja.kecil', { type: 'button', title: 'Buka ulang simulasi', 'aria-label': 'Buka ulang simulasi untuk ' + s.nama, style: { marginLeft: '4px', width: '30px', minHeight: '30px' }, onclick: () => bukaUlang(s, x, d) }, ikon('refresh', 'kecil')) : null) : h('span.redup', '–')); }),
         h('td', 'Lv ' + s.level), h('td.kecil-t', s.terakhirAkses ? fmtTgl(s.terakhirAkses, { pendek: true }) : h('span.redup', 'Belum')))));
     };
     isiTabel();

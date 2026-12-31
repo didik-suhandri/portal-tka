@@ -23,8 +23,8 @@ function tabelRiwayat(riwayat, opsi) {
   if (!riwayat.length) return UI.kosong('Belum ada riwayat', 'Kerjakan latihan untuk mulai mengumpulkan nilai dan EXP.', opsi.siswa ? h('a.btn', { href: '#/peta' }, ikon('map'), 'Buka Peta Petualangan') : null);
   return h('div.tabel-wadah', h('table.tabel', h('thead', h('tr', h('th', 'Waktu'), h('th', 'Paket'), h('th', 'Jenis'), h('th.kanan', 'Nilai'), h('th', 'Bintang'), h('th', ''))),
     h('tbody', riwayat.slice().reverse().map(r => h('tr', h('td', fmtTgl(r.waktu, { pendek: true })), h('td', r.paket, r.status === 'Diulang' ? h('span', ' ', UI.lencana('Dibuka ulang', 'Diulang')) : null),
-      h('td', UI.lencana(r.jenis === 'simulasi' ? 'Simulasi' : 'Latihan', r.jenis === 'simulasi' ? 'ungu' : 'info')), h('td.kanan.nilai-sel' + (r.nilai < 60 ? '.rendah' : ''), fmtAngka(r.nilai)), h('td', bintangEl(r.bintang)),
-      h('td.kanan', r.pembahasan ? h('a.btn.hantu.kecil', { href: '#/pembahasan?id=' + r.id }, 'Pembahasan') : h('span.redup.kecil-t', 'Setelah jadwal')))))));
+      h('td', UI.lencana(r.jenis === 'simulasi' ? 'Simulasi' : r.jenis === 'tautan' ? 'Tautan' : 'Latihan', r.jenis === 'simulasi' ? 'ungu' : r.jenis === 'tautan' ? 'Menunggu' : 'info')), h('td.kanan.nilai-sel' + (r.nilai < 60 ? '.rendah' : ''), fmtAngka(r.nilai)), h('td', bintangEl(r.bintang)),
+      h('td.kanan', r.pembahasan ? h('a.btn.hantu.kecil', { href: '#/pembahasan?id=' + r.id }, 'Pembahasan') : h('span.redup.kecil-t', r.jenis === 'tautan' ? 'Dinilai guru' : 'Setelah jadwal')))))));
 }
 function kartuKalenderMini(agenda, acaraSemua) {
   return h('div.kartu', kalenderBulan(acaraSemua || agenda, {}));
@@ -61,7 +61,7 @@ function berandaSiswaRender(el, d) {
     kiri.appendChild(h('div.kartu', h('div.baris.antara', h('div', h('div.label-kecil', 'Simulasi TKA'), h('h3', { style: { margin: '6px 0 4px' } }, s.judul), h('p.redup.kecil-t', s.nSoal + ' soal · ' + s.durasi_menit + ' menit' + (s.buka ? ' · dibuka ' + fmtTgl(s.buka, { tahun: false }) : ''))),
       h('a.btn' + (s.dibuka ? '' : '.garis'), { href: '#/simulasi' }, ikon('timer'), s.dibuka ? 'Lihat simulasi' : 'Jadwal'))));
   }
-  kiri.appendChild(h('div.bagian-judul', h('h2', 'Pilih materi')));
+  kiri.appendChild(h('div.bagian-judul', h('h2', 'Pilih materi'), h('a.kecil-t.tebal', { href: '#/materi' }, 'Pelajari materi dulu')));
   kiri.appendChild(h('div.pulau-kisi', ['B', 'A', 'G', 'D'].map(k => h('a.pulau.el-' + k, { href: '#/peta?el=' + k },
     h('div.ikon-bulat', ikon(IKON_ELEMEN[k])), h('h3', ELEMEN[k]),
     h('div.baris.antara', h('small', r.perElemen[k] !== undefined ? 'Nilai ' + r.perElemen[k] : 'Belum ada nilai'), bintangEl(r.perElemen[k] >= 90 ? 3 : r.perElemen[k] >= 75 ? 2 : r.perElemen[k] >= 60 ? 1 : 0))
@@ -202,7 +202,7 @@ function daftarPembahasan(soal) {
       h('div.soal-teks', { style: { fontSize: '15px', margin: '8px 0' } }, rumus(s.pertanyaan)), Gambar.el(s.gambar_id),
       opsiEl,
       s.bentuk !== 'kat' ? h('p.kecil-t', h('span.redup', 'Jawabanmu: '), h('b', teksJawaban(s, s.jawaban)), h('span.redup', ' · Kunci: '), h('b', s.kunci)) : null,
-      s.pembahasan ? h('div.bahas', { style: { marginTop: '10px' } }, h('b', 'Pembahasan: '), rumus(s.pembahasan)) : null);
+      s.pembahasan ? h('div.bahas', { style: { marginTop: '10px' } }, h('b', 'Pembahasan: '), uraian(s.pembahasan)) : null);
   }));
 }
 HALAMAN.pembahasan = {
